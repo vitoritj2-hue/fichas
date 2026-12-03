@@ -379,6 +379,13 @@ tr:hover td{background:rgba(255,255,255,.015)}
 .et-search-wrap svg{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:#5a6a8a;pointer-events:none}
 .et-search-wrap input{width:100%;background:#111d33;border:1px solid rgba(255,255,255,.1);border-radius:50px;padding:10px 16px 10px 38px;color:#eef2ff;font-family:'DM Sans',sans-serif;font-size:.82rem;outline:none;transition:border-color .2s}
 .et-search-wrap input:focus{border-color:#5b9cf6}
+.et-chips{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.et-chips-label{font-family:'DM Sans',sans-serif;font-size:.68rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5a6a8a;margin-right:2px}
+.et-chip{font-family:'DM Sans',sans-serif;background:#111d33;color:#8898bb;border:1px solid rgba(255,255,255,.1);border-radius:50px;padding:7px 14px;font-size:.76rem;font-weight:500;cursor:pointer;transition:all .15s}
+.et-chip:hover{border-color:#5b9cf6;color:#eef2ff}
+.et-chip.on{background:rgba(45,212,170,.14);border-color:#2dd4aa;color:#2dd4aa}
+.et-chip-limpar{background:transparent;border-style:dashed}
+.et-count{font-family:'DM Sans',sans-serif;font-size:.74rem;color:#8898bb;min-height:1em}
 .et-search-wrap input::placeholder{color:#5a6a8a}
 .et-empty{text-align:center;padding:40px 24px;color:#8898bb;font-family:'DM Sans',sans-serif;font-size:.85rem}
 
@@ -538,6 +545,11 @@ tr:hover td{background:rgba(255,255,255,.015)}
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
         <input type="text" id="et-search" placeholder="O que você precisa? Ex: infantil, mulheres, dependência química...">
       </div>
+      <div id="et-chips" style="display:flex;flex-direction:column;gap:10px">
+        <div class="et-chips" id="et-gen" style="display:none"></div>
+        <div class="et-chips" id="et-subs" style="display:none"></div>
+      </div>
+      <div class="et-count" id="et-count" aria-live="polite"></div>
     </div>
     <div class="et-rows" id="et-rows">
       <div style="text-align:center;padding:30px;color:#8898bb;font-family:'DM Sans',sans-serif;font-size:.82rem">⏳ Carregando terapeutas...</div>
@@ -605,6 +617,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
       <div class="form-grid one"><div class="fg"><div class="checkbox-group" id="a-sintomas">
         <label class="checkbox-item"><input type="checkbox" value="Ansiedade"> Ansiedade</label>
         <label class="checkbox-item"><input type="checkbox" value="Depressão"> Depressão</label>
+        <label class="checkbox-item"><input type="checkbox" value="Tristeza"> Tristeza</label>
         <label class="checkbox-item"><input type="checkbox" value="Insônia"> Insônia</label>
         <label class="checkbox-item"><input type="checkbox" value="Estresse"> Estresse</label>
         <label class="checkbox-item"><input type="checkbox" value="Luto"> Luto</label>
@@ -656,6 +669,7 @@ tr:hover td{background:rgba(255,255,255,.015)}
         <label class="checkbox-item"><input type="checkbox" value="Agressividade"> Agressividade</label>
         <label class="checkbox-item"><input type="checkbox" value="Dificuldade escolar"> Dific. escolar</label>
         <label class="checkbox-item"><input type="checkbox" value="Ansiedade"> Ansiedade</label>
+        <label class="checkbox-item"><input type="checkbox" value="Tristeza"> Tristeza</label>
         <label class="checkbox-item"><input type="checkbox" value="Isolamento social"> Isolamento</label>
         <label class="checkbox-item"><input type="checkbox" value="Birras intensas"> Birras</label>
         <label class="checkbox-item"><input type="checkbox" value="Falta de atenção"> Falta atenção</label>
@@ -1072,6 +1086,8 @@ async function carregarTerapeutas(){
     });
     // Ranking justo: menos pacientes ativos primeiro, mais pacientes por último
     todosTerapeutas.sort((a,b)=>a._carga-b._carga||a.nome.localeCompare(b.nome,'pt-BR'));
+    filtroGenero='';filtroSubs.clear();
+    renderFiltros();
     renderTerapeutas();
   }catch(e){rows.innerHTML='<div class="et-loading">Erro ao carregar terapeutas.</div>';console.error(e);}
 }
@@ -1160,28 +1176,55 @@ function finalizarRenderCards(){
   }
 }
 
+// ── Filtros da escolha de terapeuta: gênero do terapeuta e subcategorias ──
+let filtroGenero='';const filtroSubs=new Set();
+const SUBCATS_FILTRO=['Depressão e ansiedade','Luto e perdas','Dependência química','Trauma','Autoestima','Conflitos familiares','Dependência emocional','Propósito e identidade','Abuso'];
+function normGenero(g){const x=String(g||'').trim().toLowerCase();if(/^(f|fem|feminino|mulher)$/.test(x))return'Feminino';if(/^(m|masc|masculino|homem)$/.test(x))return'Masculino';return'';}
+function filtrosAtivos(){return !!(filtroGenero||filtroSubs.size);}
+function limparFiltros(){filtroGenero='';filtroSubs.clear();const b=document.getElementById('et-search');if(b)b.value='';renderFiltros();renderTerapeutas();}
+function renderFiltros(){
+  const gen=document.getElementById('et-gen'),subs=document.getElementById('et-subs');
+  if(!gen||!subs)return;
+  const tem={Feminino:0,Masculino:0};
+  todosTerapeutas.forEach(t=>{const g=normGenero(t.genero);if(g)tem[g]++;});
+  // só mostra o filtro de gênero quando já há terapeutas com o gênero informado (senão pareceria quebrado)
+  const op=[['','Todos']];if(tem.Feminino)op.push(['Feminino','Mulheres']);if(tem.Masculino)op.push(['Masculino','Homens']);
+  gen.style.display=(tem.Feminino||tem.Masculino)?'':'none';
+  gen.innerHTML='<span class="et-chips-label">Terapeuta</span>'+op.map(([v,l])=>'<button type="button" class="et-chip'+(filtroGenero===v?' on':'')+'" aria-pressed="'+(filtroGenero===v)+'" data-g="'+v+'">'+l+'</button>').join('');
+  // só mostra as áreas que algum terapeuta atende
+  const ex=SUBCATS_FILTRO.filter(c=>todosTerapeutas.some(t=>(t._esp||[]).includes(c)));
+  subs.style.display=ex.length?'':'none';
+  subs.innerHTML='<span class="et-chips-label">Áreas</span>'+ex.map(c=>'<button type="button" class="et-chip'+(filtroSubs.has(c)?' on':'')+'" aria-pressed="'+filtroSubs.has(c)+'" data-s="'+c+'">'+c+'</button>').join('')+(filtrosAtivos()?'<button type="button" class="et-chip et-chip-limpar" data-limpar="1">Limpar filtros</button>':'');
+}
+
 function renderTerapeutas(){
   const grid=document.getElementById('et-grid');
   const rows=document.getElementById('et-rows');
   const empty=document.getElementById('et-empty');
   const termo=(document.getElementById('et-search')?.value||'').trim().toLowerCase();
   const filtrados=todosTerapeutas.filter(t=>{
+    if(filtroGenero&&normGenero(t.genero)!==filtroGenero) return false;
+    // várias áreas ativas = o terapeuta precisa atender todas (vai afunilando)
+    if(filtroSubs.size&&![...filtroSubs].every(c=>(t._esp||[]).includes(c))) return false;
     if(!termo) return true;
     const campos=[t.nome,t.nomeExibicao,t.esp,t.formacao,t.bio].filter(Boolean).join(' ').toLowerCase();
     const campoTags=t._esp.join(' ').toLowerCase();
     return campos.includes(termo)||campoTags.includes(termo);
   });
 
+  const cnt=document.getElementById('et-count');
+  if(cnt)cnt.textContent=(termo||filtrosAtivos())?filtrados.length+(filtrados.length===1?' terapeuta encontrado':' terapeutas encontrados'):'';
   if(!filtrados.length){
     grid.innerHTML='';grid.style.display='none';
     rows.innerHTML='';rows.style.display='none';
+    empty.innerHTML=(termo||filtrosAtivos())?'Nenhum terapeuta encontrado com esses filtros.<br><button type="button" class="et-chip et-chip-limpar" style="margin-top:12px" onclick="limparFiltros()">Limpar filtros</button>':'Nenhum terapeuta encontrado com esse termo.';
     empty.style.display='block';
     return;
   }
   empty.style.display='none';
 
-  if(termo||currentTipo==='infantil'||currentTipo==='casal'){
-    // Busca ativa, ou atendimento infantil/casal: mostra grade simples, sem agrupar por tópico
+  if(termo||filtroSubs.size||currentTipo==='infantil'||currentTipo==='casal'){
+    // Busca ou áreas ativas, ou atendimento infantil/casal: mostra grade simples, sem agrupar por tópico
     rows.style.display='none';rows.innerHTML='';
     grid.style.display='';
     grid.innerHTML='';
@@ -1223,7 +1266,15 @@ function renderTerapeutas(){
 
 document.addEventListener('DOMContentLoaded',()=>{
   const searchInput=document.getElementById('et-search');
-  if(searchInput) searchInput.addEventListener('input',renderTerapeutas);
+  if(searchInput) searchInput.addEventListener('input',()=>{renderFiltros();renderTerapeutas();});
+  const chips=document.getElementById('et-chips');
+  if(chips) chips.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.limpar){limparFiltros();return;}
+    if('g' in b.dataset)filtroGenero=b.dataset.g;
+    else if('s' in b.dataset){const c=b.dataset.s;if(filtroSubs.has(c))filtroSubs.delete(c);else filtroSubs.add(c);}
+    renderFiltros();renderTerapeutas();
+  });
 });
 
 function parseDisp(v){
