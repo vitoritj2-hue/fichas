@@ -873,6 +873,10 @@ tr:hover td{background:rgba(255,255,255,.015)}
 
 </style>
 <script>
+// Escape de HTML: dados de terapeuta (nome, bio, foto...) nunca entram crus no HTML da página pública
+function escHtml(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+// Para valores dentro de um JS inline (onclick="fn('...')"): escapa o JS e depois o HTML
+function escJs(s){return escHtml(String(s==null?'':s).replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/[\r\n\u2028\u2029]/g,' '));}
 // ══ TERMOS ══
 function toggleSubmitBtn(){const cb=document.getElementById('contract-checkbox'),sig=document.getElementById('consent-signature'),btn=document.getElementById('submit-triagem-btn');if(!btn)return;const ok=(cb&&cb.checked)&&(sig&&sig.value.trim().length>2);btn.disabled=!ok;btn.style.opacity=ok?'1':'.5';btn.style.cursor=ok?'pointer':'not-allowed';}
 
@@ -1010,10 +1014,10 @@ function abrirEscolhaHorario(t,nomeExibido){
   const disp=parseDisp(t.disponibilidade);
   const diasAtivos=Object.entries(disp).filter(([d,sl])=>Array.isArray(sl)&&sl.length>0).sort((a,b)=>+a[0]-+b[0]);
   const wrap=document.getElementById('eh-slots');
-  wrap.innerHTML=diasAtivos.map(([d,slots])=>'<div style="margin-bottom:18px"><div style="font-size:.74rem;font-weight:700;color:var(--text);margin-bottom:8px">'+wd[+d]+'</div><div style="display:flex;flex-wrap:wrap;gap:8px">'
-    +slots.map((sl,i)=>'<button type="button" class="eh-slot-btn" onclick="selecionarHorarioSlot(this,\''+wd[+d]+'\',\''+sl.ini+'–'+sl.fim+'\')" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:.78rem;cursor:pointer;transition:all .2s">'+sl.ini+'–'+sl.fim+'</button>').join('')
+  wrap.innerHTML=diasAtivos.map(([d,slots])=>'<div style="margin-bottom:18px"><div style="font-size:.74rem;font-weight:700;color:var(--text);margin-bottom:8px">'+escHtml(wd[+d])+'</div><div style="display:flex;flex-wrap:wrap;gap:8px">'
+    +slots.map((sl,i)=>'<button type="button" class="eh-slot-btn" onclick="selecionarHorarioSlot(this,\''+escJs(wd[+d])+'\',\''+escJs(sl.ini)+'–'+escJs(sl.fim)+'\')" style="padding:8px 14px;border-radius:8px;border:1px solid var(--border2);background:var(--bg3);color:var(--text2);font-size:.78rem;cursor:pointer;transition:all .2s">'+escHtml(sl.ini)+'–'+escHtml(sl.fim)+'</button>').join('')
     +'</div></div>').join('')
-    +(t.disp_obs?'<div style="margin-top:4px;font-size:.74rem;color:var(--text3);font-style:italic">'+t.disp_obs+'</div>':'');
+    +(t.disp_obs?'<div style="margin-top:4px;font-size:.74rem;color:var(--text3);font-style:italic">'+escHtml(t.disp_obs)+'</div>':'');
   const cBtn=document.getElementById('eh-continuar-btn');cBtn.disabled=true;cBtn.style.opacity='.5';cBtn.style.cursor='not-allowed';
   document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
   document.getElementById('screen-escolha-horario').classList.add('active');
@@ -1073,7 +1077,7 @@ async function carregarTerapeutas(){
     else if(currentTipo==='casal')ativos=ativos.filter(t=>temCategoria(t,'Atendimento de casal'));
     if(!ativos.length){
       const msg=currentTipo==='infantil'?'Nenhum terapeuta com atendimento infantil disponível no momento.':currentTipo==='casal'?'Nenhum terapeuta com atendimento de casal disponível no momento.':'Nenhum terapeuta disponível no momento.';
-      rows.innerHTML='<div class="et-loading">'+msg+'</div>';
+      rows.innerHTML='<div class="et-loading">'+escHtml(msg)+'</div>';
       return;
     }
     const SUBCAT_ORDEM=['Depressão e ansiedade','Luto e perdas','Dependência química','Trauma','Autoestima','Conflitos familiares','Dependência emocional','Propósito e identidade','Abuso'];
@@ -1095,10 +1099,10 @@ async function carregarTerapeutas(){
 function criarCardTerapeuta(t){
   const esp=t._esp;
   const nomeExibido=(t.nomeExibicao&&t.nomeExibicao.trim())?t.nomeExibicao.trim():t.nome;
-  const tags=esp.slice(0,3).map(e=>'<span class="et-tag">'+e+'</span>').join('');
+  const tags=esp.slice(0,3).map(e=>'<span class="et-tag">'+escHtml(e)+'</span>').join('');
   const initials=nomeExibido.split(' ').map(w=>w[0]).slice(0,2).join('').toUpperCase();
-  const foto=t.foto?'<img src="'+t.foto+'" alt="'+nomeExibido+'"><div class="et-photo-fade"></div>'
-    :'<div class="et-initials">'+initials+'</div>';
+  const foto=t.foto?'<img src="'+escHtml(t.foto)+'" alt="'+escHtml(nomeExibido)+'"><div class="et-photo-fade"></div>'
+    :'<div class="et-initials">'+escHtml(initials)+'</div>';
   const div=document.createElement('div');
   div.className='et-card';
   div.dataset.tid=t.id;
@@ -1107,8 +1111,8 @@ function criarCardTerapeuta(t){
   div.onclick=()=>selecionarTerapeutaCard(t.id,nomeExibido);
   div.innerHTML='<div class="et-photo-wrap">'+foto+'</div>'
     +'<div class="et-card-body">'
-    +'<div class="et-info"><h4>'+(t.iconeAbordagem?t.iconeAbordagem+' ':'')+nomeExibido+'</h4><p>'+(t.esp||t.formacao||'Terapeuta')+'</p></div>'
-    +(t.bio?'<div class="et-bio">'+t.bio+'</div><button class="et-bio-toggle" style="display:none">Ver mais</button>':'')
+    +'<div class="et-info"><h4>'+(t.iconeAbordagem?escHtml(t.iconeAbordagem)+' ':'')+escHtml(nomeExibido)+'</h4><p>'+(escHtml(t.esp)||escHtml(t.formacao)||'Terapeuta')+'</p></div>'
+    +(t.bio?'<div class="et-bio">'+escHtml(t.bio)+'</div><button class="et-bio-toggle" style="display:none">Ver mais</button>':'')
     +(tags?'<div class="et-tags">'+tags+'</div>':'')
     +'<button class="et-choose-btn et-btn-horario" style="background:transparent;border:1px solid var(--border2);color:var(--text2)">🗓 Horário disponível</button>'
     +'<button class="et-choose-btn">Escolher este terapeuta ›</button>'
@@ -1132,7 +1136,7 @@ function criarLinhaTerapeutas(titulo,lista){
   row.className='et-row';
   const h=document.createElement('div');
   h.className='et-row-title';
-  h.innerHTML=titulo+'<span class="et-row-count">'+lista.length+'</span>';
+  h.innerHTML=escHtml(titulo)+'<span class="et-row-count">'+lista.length+'</span>';
   const scroll=document.createElement('div');
   scroll.className='et-row-scroll';
   lista.forEach(t=>scroll.appendChild(criarCardTerapeuta(t)));
@@ -1172,7 +1176,7 @@ function finalizarRenderCards(){
     }
   });
   if(selectedTherapistId){
-    document.querySelectorAll('.et-card[data-tid="'+selectedTherapistId+'"]').forEach(c=>c.classList.add('selected'));
+    document.querySelectorAll('.et-card[data-tid="'+escHtml(selectedTherapistId)+'"]').forEach(c=>c.classList.add('selected'));
   }
 }
 
@@ -1190,11 +1194,11 @@ function renderFiltros(){
   // só mostra o filtro de gênero quando já há terapeutas com o gênero informado (senão pareceria quebrado)
   const op=[['','Todos']];if(tem.Feminino)op.push(['Feminino','Mulheres']);if(tem.Masculino)op.push(['Masculino','Homens']);
   gen.style.display=(tem.Feminino||tem.Masculino)?'':'none';
-  gen.innerHTML='<span class="et-chips-label">Terapeuta</span>'+op.map(([v,l])=>'<button type="button" class="et-chip'+(filtroGenero===v?' on':'')+'" aria-pressed="'+(filtroGenero===v)+'" data-g="'+v+'">'+l+'</button>').join('');
+  gen.innerHTML='<span class="et-chips-label">Terapeuta</span>'+op.map(([v,l])=>'<button type="button" class="et-chip'+(filtroGenero===v?' on':'')+'" aria-pressed="'+(escHtml(filtroGenero===v))+'" data-g="'+escHtml(v)+'">'+escHtml(l)+'</button>').join('');
   // só mostra as áreas que algum terapeuta atende
   const ex=SUBCATS_FILTRO.filter(c=>todosTerapeutas.some(t=>(t._esp||[]).includes(c)));
   subs.style.display=ex.length?'':'none';
-  subs.innerHTML='<span class="et-chips-label">Áreas</span>'+ex.map(c=>'<button type="button" class="et-chip'+(filtroSubs.has(c)?' on':'')+'" aria-pressed="'+filtroSubs.has(c)+'" data-s="'+c+'">'+c+'</button>').join('')+(filtrosAtivos()?'<button type="button" class="et-chip et-chip-limpar" data-limpar="1">Limpar filtros</button>':'');
+  subs.innerHTML='<span class="et-chips-label">Áreas</span>'+ex.map(c=>'<button type="button" class="et-chip'+(filtroSubs.has(c)?' on':'')+'" aria-pressed="'+escHtml(filtroSubs.has(c))+'" data-s="'+escHtml(c)+'">'+escHtml(c)+'</button>').join('')+(filtrosAtivos()?'<button type="button" class="et-chip et-chip-limpar" data-limpar="1">Limpar filtros</button>':'');
 }
 
 function renderTerapeutas(){
@@ -1291,11 +1295,11 @@ function abrirHorarioTerapeuta(t,nomeExibido){
   conteudo.innerHTML=diasAtivos.length
     ?'<div style="display:flex;flex-direction:column;gap:10px">'
       +diasAtivos.map(([d,slots])=>'<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)">'
-        +'<span style="font-size:.78rem;font-weight:700;color:var(--text);min-width:70px;flex-shrink:0">'+wd[+d]+'</span>'
+        +'<span style="font-size:.78rem;font-weight:700;color:var(--text);min-width:70px;flex-shrink:0">'+escHtml(wd[+d])+'</span>'
         +'<div style="display:flex;flex-wrap:wrap;gap:5px">'
-        +slots.map(s=>'<span style="font-size:.72rem;padding:3px 10px;border-radius:50px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);color:var(--blue)">'+s.ini+'–'+s.fim+'</span>').join('')
+        +slots.map(s=>'<span style="font-size:.72rem;padding:3px 10px;border-radius:50px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.2);color:var(--blue)">'+escHtml(s.ini)+'–'+escHtml(s.fim)+'</span>').join('')
         +'</div></div>').join('')
-      +(t.disp_obs?'<div style="margin-top:10px;font-size:.74rem;color:var(--text3);font-style:italic">'+t.disp_obs+'</div>':'')
+      +(t.disp_obs?'<div style="margin-top:10px;font-size:.74rem;color:var(--text3);font-style:italic">'+escHtml(t.disp_obs)+'</div>':'')
       +'</div>'
     :'<div style="padding:10px 0;font-size:.8rem;color:var(--text3)">Sem disponibilidade cadastrada no momento.</div>';
   document.getElementById('horario-overlay').classList.add('open');
